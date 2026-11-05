@@ -1,0 +1,18 @@
+# This repository is intentionally a two-package monorepo.
+# Do not accidentally push cloned repositories, deployed applications, or machine files.
+/*
+!/.gitignore
+!/README.md
+!/infradesk/
+!/infradesk/**
+!/server-agent/
+!/server-agent/**
+
+# Preserve the previous standalone panel Git metadata locally, but never commit it.
+/infradesk/.git.panel-history/
+
+# Explicitly document runtime clone roots; they are already excluded by the whitelist.
+/aakashmeena19/
+/projects/
+/deployments/
+/runtime/

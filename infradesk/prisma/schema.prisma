@@ -1,0 +1,297 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AuditAction {
+  LOGIN
+  LOGOUT
+  USER_CREATED
+  USER_UPDATED
+  SETTINGS_UPDATED
+  DNS_RECORD_CREATED
+  DNS_RECORD_UPDATED
+  DNS_RECORD_DELETED
+  DATABASE_CREATED
+  PROJECT_CREATED
+  ROLE_CREATED
+  ROLE_UPDATED
+  ROLE_DELETED
+}
+
+enum DatabaseProvider {
+  MYSQL
+  POSTGRESQL
+}
+
+enum ProjectRuntime {
+  NEXTJS
+  NODE
+  VITE
+  REACT
+  PHP
+  PYTHON
+  OTHER
+}
+
+enum ProjectDeploymentStatus {
+  RUNNING
+  SUCCESS
+  FAILED
+}
+
+enum DomainDeploymentStatus {
+  NOT_DEPLOYED
+  DEPLOYING
+  LIVE
+  FAILED
+}
+
+enum SslStatus {
+  NOT_CONFIGURED
+  ISSUING
+  ACTIVE
+  FAILED
+}
+
+model User {
+  id           String      @id @default(cuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  roleId       String
+  isActive     Boolean     @default(true)
+  lastLoginAt  DateTime?
+  lastLoginIp  String?
+  createdById  String?
+  updatedById  String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  sessions     Session[]
+  auditLogs    AuditLog[]  @relation("ActorAuditLogs")
+  databases    ManagedDatabase[] @relation("DatabaseCreator")
+  repositories Repository[] @relation("RepositoryCreator")
+  projects     Project[] @relation("ProjectCreator")
+  role         Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  createdBy    User?       @relation("AdministratorCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdUsers User[]      @relation("AdministratorCreatedBy")
+  updatedBy    User?       @relation("AdministratorUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull)
+  updatedUsers User[]      @relation("AdministratorUpdatedBy")
+
+  @@index([createdAt])
+  @@index([roleId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@index([lastLoginAt])
+}
+
+model Role {
+  id            String           @id @default(cuid())
+  key           String           @unique
+  name          String           @unique
+  description   String?
+  isSystemRole  Boolean          @default(false)
+  isImmutable   Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  users         User[]
+  permissions   RolePermission[]
+
+  @@index([createdAt])
+}
+
+model Permission {
+  id            String           @id @default(cuid())
+  key           String           @unique
+  label         String
+  module        String
+  createdAt     DateTime         @default(now())
+  roleLinks     RolePermission[]
+}
+
+model RolePermission {
+  roleId        String
+  permissionId  String
+  role          Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission    Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model ManagedDatabase {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  dbUser      String   @unique
+  provider    DatabaseProvider @default(MYSQL)
+  host        String
+  port        Int      @default(3306)
+  createdById String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  createdBy   User     @relation("DatabaseCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([createdById])
+}
+
+model Repository {
+  id                       String   @id @default(cuid())
+  name                     String
+  githubOwner              String
+  repositorySlug           String
+  localPath                String   @unique
+  repositoryUrl            String
+  branch                   String   @default("main")
+  repositoryTokenCiphertext String?
+  createdById              String
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+  createdBy                User     @relation("RepositoryCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  applications             Project[]
+
+  @@index([createdById])
+  @@index([createdAt])
+  @@unique([githubOwner, repositorySlug])
+}
+
+model Project {
+  id           String         @id @default(cuid())
+  repositoryId String
+  name         String         @unique
+  repositoryPath String       @default(".")
+  runtime      ProjectRuntime
+  port         Int?           @unique
+  pythonModule String?
+  domain       String?        @unique
+  domainStatus DomainDeploymentStatus @default(NOT_DEPLOYED)
+  domainError  String?
+  domainDeployedAt DateTime?
+  sslStatus    SslStatus      @default(NOT_CONFIGURED)
+  sslError     String?
+  sslIssuedAt  DateTime?
+  lastDeployedAt DateTime?
+  deployments  ProjectDeployment[]
+  environmentVariables ProjectEnvironment[]
+  createdById  String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  repository   Repository     @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  createdBy    User           @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([createdAt])
+  @@index([repositoryId])
+  @@index([domainStatus])
+  @@index([createdById])
+}
+
+model ProjectEnvironment {
+  id              String   @id @default(cuid())
+  projectId       String
+  key             String
+  valueCiphertext String
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  project         Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, key])
+  @@index([projectId])
+}
+
+model ProjectDeployment {
+  id        String                  @id @default(cuid())
+  projectId String
+  status    ProjectDeploymentStatus @default(RUNNING)
+  output    String                  @default("")
+  startedAt DateTime                @default(now())
+  finishedAt DateTime?
+  project   Project                 @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, startedAt])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  actorId     String?
+  actorName   String
+  action      AuditAction
+  description String
+  ipAddress   String?
+  createdAt   DateTime    @default(now())
+  actor       User?       @relation("ActorAuditLogs", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+}
+
+model DnsDomain {
+  id          String      @id @default(cuid())
+  name        String      @unique
+  provider    String      @default("GODADDY")
+  lastSyncedAt DateTime?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  records     DnsRecord[]
+
+  @@index([updatedAt])
+}
+
+model DnsRecord {
+  id        String    @id @default(cuid())
+  domainId  String
+  type      String    @default("A")
+  name      String
+  value     String
+  ttl       Int       @default(600)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  domain    DnsDomain @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@unique([domainId, type, name])
+  @@index([domainId, updatedAt])
+}
+
+model ServerHeartbeat {
+  id               String   @id
+  hostname         String
+  platform         String
+  release          String
+  architecture     String
+  workingDirectory String
+  cpuCores         Int
+  uptimeSeconds    Int
+  isOnline         Boolean  @default(false)
+  lastSeenAt       DateTime
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model ServerMetric {
+  id             String   @id @default(cuid())
+  cpuPercent     Float
+  ramTotalBytes  BigInt
+  ramUsedBytes   BigInt
+  diskTotalBytes BigInt?
+  diskUsedBytes  BigInt?
+  diskFreeBytes  BigInt?
+  uptimeSeconds  Int
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+}

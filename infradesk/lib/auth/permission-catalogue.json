@@ -1,0 +1,17 @@
+[
+  { "key": "dashboard.view", "label": "View dashboard", "module": "Dashboard" },
+  { "key": "monitoring.view", "label": "View server monitoring", "module": "Infrastructure" },
+  { "key": "terminal.execute", "label": "Use global terminal", "module": "Infrastructure" },
+  { "key": "dns.view", "label": "View DNS", "module": "Network & Data" },
+  { "key": "dns.manage", "label": "Manage DNS records", "module": "Network & Data" },
+  { "key": "databases.view", "label": "View databases", "module": "Network & Data" },
+  { "key": "databases.manage", "label": "Create and delete databases", "module": "Network & Data" },
+  { "key": "projects.view", "label": "View repositories and applications", "module": "Projects" },
+  { "key": "projects.create", "label": "Import repositories and create applications", "module": "Projects" },
+  { "key": "projects.update", "label": "Edit project files and environment variables", "module": "Projects" },
+  { "key": "projects.delete", "label": "Delete repositories and applications", "module": "Projects" },
+  { "key": "projects.deploy", "label": "Deploy and control applications", "module": "Projects" },
+  { "key": "projects.terminal", "label": "Use application terminals", "module": "Projects" },
+  { "key": "nginx.manage", "label": "Publish Nginx routes and manage SSL", "module": "Deployments" },
+  { "key": "audit_logs.view", "label": "View audit logs", "module": "Administration" }
+]

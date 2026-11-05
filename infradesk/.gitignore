@@ -1,0 +1,45 @@
+# Dependencies and package-manager artifacts
+/node_modules/
+/.npm-cache/
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Framework, build, test, and local runtime output
+/.next/
+/out/
+/build/
+/coverage/
+*.tsbuildinfo
+
+# Local secrets — .env.example is intentionally tracked
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Logs, certificates, editor configuration, and OS files
+*.log
+/logs/
+*.pem
+*.key
+*.crt
+*.pid
+.DS_Store
+.vscode/
+.idea/
+
+# Generated deployment/server runtime content
+/projects/
+/deployments/
+/runtime/
+/server-agent/
+
+# Hosting/cache tools
+.vercel/
+.turbo/

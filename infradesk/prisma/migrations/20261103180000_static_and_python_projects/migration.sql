@@ -1,0 +1,3 @@
+
+ALTER TABLE "Project" ALTER COLUMN "port" DROP NOT NULL;
+ALTER TABLE "Project" ADD COLUMN "pythonModule" TEXT;
