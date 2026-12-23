@@ -1,4 +1,6 @@
-# InfraDesk
+# InfraDesk panel
+
+This package is the web panel in the [InfraDesk monorepo](../README.md). The [server agent](../server-agent/README.md) is included in the same repository and runs as a separate process.
 
 InfraDesk is a self-hosted control panel for operating one server without repeatedly logging in over SSH or RDP. It manages repositories, deployments, terminals, databases, DNS, Nginx/SSL, monitoring, audit logs, and role-based access control.
 
@@ -13,6 +15,7 @@ InfraDesk is a self-hosted control panel for operating one server without repeat
 - Manage GoDaddy DNS A records, Nginx routes, and Certbot SSL certificates
 - Monitor CPU, memory, disk, uptime, and server health in real time
 - Create administrators, custom roles, granular permissions, and audit logs
+- Create revocable agent workspaces whose access follows the administrator's current permissions
 
 ## Architecture
 
@@ -75,7 +78,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Server agent setup
 
-The server agent currently exists as sibling directory `../server-agent`. It is **not included in this panel Git repository**. Commit it separately, or move it into this repository intentionally if you want a monorepo.
+The server agent is the sibling package `../server-agent` in this repository.
 
 ```powershell
 cd ..\server-agent
@@ -104,7 +107,7 @@ See `../server-agent/.env.example` for Nginx, Certbot, MySQL, and PostgreSQL set
 | `npm run build` | Create an optimized production build |
 | `npm run start` | Run the production server after building |
 | `npm run lint` | Run ESLint |
-| `npx tsc --noEmit` | Type-check the application |
+| `npx tsc --noEmit --incremental false` | Type-check the application |
 | `npx prisma migrate deploy` | Apply committed Prisma migrations |
 | `npm run db:seed` | Seed/update Super Admin and permission catalogue |
 
@@ -130,13 +133,6 @@ See `../server-agent/.env.example` for Nginx, Certbot, MySQL, and PostgreSQL set
 - Project environment values and repository tokens are encrypted before database storage.
 - The server agent can run terminal commands: only run it on a server you intend to administer.
 
-## Before pushing to GitHub
+## Repository
 
-```powershell
-git status
-git diff --check
-git add .
-git status
-```
-
-Confirm that `.env`, `node_modules`, `.next`, local deployment folders, and server-agent runtime files are not staged. Do not use `git add -f` to commit secrets.
+Read the root [README](../README.md), [contribution guide](../CONTRIBUTING.md), [security policy](../SECURITY.md), and [MIT License](../LICENSE). Run `git status` from the repository root before pushing. Do not force-add `.env`, dependencies, build output, or cloned repositories.

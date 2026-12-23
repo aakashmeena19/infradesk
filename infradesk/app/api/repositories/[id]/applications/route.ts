@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isSameOrigin, requirePermission } from "@/lib/api";
+import { isTrustedMutation, requireApiPermission } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
 const schema = z.object({
@@ -26,8 +26,8 @@ async function uniqueAppName(base: string) {
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requirePermission("projects.create");
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiPermission(request, "projects.create");
   if (auth.response) return auth.response;
 
   const { id: repositoryId } = await context.params;

@@ -15,7 +15,3 @@ export async function syncDomainRecords(domainName: string, records: ExternalRec
   ]);
   return domain;
 }
-
-export async function getCachedDomains() {
-  return prisma.dnsDomain.findMany({ select: { id: true, name: true, lastSyncedAt: true }, orderBy: { name: "asc" } });
-}

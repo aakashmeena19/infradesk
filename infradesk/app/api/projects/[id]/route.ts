@@ -1,13 +1,13 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requirePermission } from "@/lib/api";
+import { isTrustedMutation, requireApiPermission } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
 const domainSchema = z.string().trim().toLowerCase().min(3).max(253).regex(/^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/, "Enter a valid domain or subdomain.");
 const updateSchema = z.object({ domain: domainSchema.nullable() });
 
-export async function GET(_: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = await requirePermission("projects.view");
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireApiPermission(request, "projects.view");
   if (auth.response) return auth.response;
   const { id } = await context.params;
   const project = await prisma.project.findUnique({
@@ -25,8 +25,9 @@ export async function GET(_: Request, context: { params: Promise<{ id: string }>
   } });
 }
 
-export async function PATCH(request: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = await requirePermission("nginx.manage");
+export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiPermission(request, "nginx.manage");
   if (auth.response) return auth.response;
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid domain." }, { status: 400 });

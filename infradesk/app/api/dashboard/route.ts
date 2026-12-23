@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
-import { requirePermission } from "@/lib/api";
+import { NextRequest, NextResponse } from "next/server";
+import { requireApiPermission } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
-  const auth = await requirePermission("dashboard.view");
+export async function GET(request: NextRequest) {
+  const auth = await requireApiPermission(request, "dashboard.view");
   if (auth.response) return auth.response;
 
   const [heartbeat, metric, applications, managedDatabases, domains, activeSsl, failedDomains, recentActivity] = await Promise.all([

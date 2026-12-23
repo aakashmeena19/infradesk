@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getDomains } from "@/lib/godaddy";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/api";
+import { requireApiPermission } from "@/lib/api";
 
-export async function GET() {
-  const auth = await requirePermission("dns.view");
+export async function GET(request: NextRequest) {
+  const auth = await requireApiPermission(request, "dns.view");
   if (auth.response) return auth.response;
 
   try {

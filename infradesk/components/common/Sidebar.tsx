@@ -21,6 +21,7 @@ const navigation = [
   { section: "Administration", items: [
     { href: "/admin", label: "Admin", icon: "⚙", superAdmin: true },
     { href: "/roles", label: "Roles", icon: "◫", superAdmin: true },
+    { href: "/agent", label: "Agent", icon: "✦", permission: "agent.workspace.manage" },
     { href: "/admin-logs", label: "Admin logs", icon: "≡", permission: "audit_logs.view" },
   ] },
 ];

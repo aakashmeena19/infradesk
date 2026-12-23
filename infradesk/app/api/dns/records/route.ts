@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { clientIp, isSameOrigin, requirePermission } from "@/lib/api";
+import { clientIp, isTrustedMutation, requireApiPermission } from "@/lib/api";
 import { syncDomainRecords } from "@/lib/dns";
 import { deleteARecord, getARecords, putARecord } from "@/lib/godaddy";
 import { prisma } from "@/lib/prisma";
@@ -12,7 +12,7 @@ const writeSchema = z.object({ domain: domainSchema, name: hostSchema, value: ip
 const deleteSchema = z.object({ domain: domainSchema, name: hostSchema });
 
 export async function GET(request: NextRequest) {
-  const auth = await requirePermission("dns.view");
+  const auth = await requireApiPermission(request, "dns.view");
   if (auth.response) return auth.response;
   const parsed = domainSchema.safeParse(request.nextUrl.searchParams.get("domain"));
   if (!parsed.success) return NextResponse.json({ error: "Select a valid domain." }, { status: 400 });
@@ -27,8 +27,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requirePermission("dns.manage");
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiPermission(request, "dns.manage");
   if (auth.response) return auth.response;
   const parsed = writeSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? "Invalid DNS record." }, { status: 400 });
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     await prisma.auditLog.create({
       data: {
         actorId: auth.user.id,
-        actorName: auth.user.name,
+        actorName: auth.actorName ?? auth.user.name,
         action: previous ? "DNS_RECORD_UPDATED" : "DNS_RECORD_CREATED",
         description: `${previous ? "Updated" : "Created"} A record ${parsed.data.name}.${parsed.data.domain} → ${parsed.data.value}`,
         ipAddress: clientIp(request),
@@ -55,8 +55,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requirePermission("dns.manage");
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiPermission(request, "dns.manage");
   if (auth.response) return auth.response;
   const parsed = deleteSchema.safeParse({ domain: request.nextUrl.searchParams.get("domain"), name: request.nextUrl.searchParams.get("name") });
   if (!parsed.success) return NextResponse.json({ error: "Invalid DNS record." }, { status: 400 });
@@ -68,7 +68,7 @@ export async function DELETE(request: NextRequest) {
     await prisma.auditLog.create({
       data: {
         actorId: auth.user.id,
-        actorName: auth.user.name,
+        actorName: auth.actorName ?? auth.user.name,
         action: "DNS_RECORD_DELETED",
         description: `Deleted A record ${parsed.data.name}.${parsed.data.domain}`,
         ipAddress: clientIp(request),

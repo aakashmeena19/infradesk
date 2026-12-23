@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { isSameOrigin, pageParams, requireOwner } from "@/lib/api";
+import { isTrustedMutation, pageParams, requireApiOwner } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
-  const auth = await requireOwner();
+  const auth = await requireApiOwner(request);
   if (auth.response) return auth.response;
   const { page, pageSize, skip } = pageParams(request.nextUrl.searchParams.get("page"));
   const [total, users] = await Promise.all([prisma.user.count(), prisma.user.findMany({ select: { id: true, name: true, email: true, isActive: true, lastLoginAt: true, lastLoginIp: true, createdAt: true, updatedAt: true, role: { select: { id: true, key: true, name: true } }, createdBy: { select: { name: true, email: true } }, updatedBy: { select: { name: true, email: true } } }, orderBy: { createdAt: "desc" }, skip, take: pageSize })]);
@@ -16,8 +16,8 @@ const createSchema = z.object({ name: z.string().trim().min(2).max(80), email: z
 const updateSchema = z.object({ id: z.string().min(1), name: z.string().trim().min(2).max(80).optional(), password: z.string().min(8).max(128).optional().or(z.literal("")), roleId: z.string().min(1).optional(), isActive: z.boolean().optional() });
 
 export async function POST(request: NextRequest) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requireOwner();
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiOwner(request);
   if (auth.response) return auth.response;
   const parsed = createSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Enter valid administrator details." }, { status: 400 });
@@ -26,13 +26,13 @@ export async function POST(request: NextRequest) {
   const role = await prisma.role.findUnique({ where: { id: parsed.data.roleId }, select: { id: true, name: true } });
   if (!role) return NextResponse.json({ error: "Selected role was not found." }, { status: 400 });
   const user = await prisma.user.create({ data: { name: parsed.data.name, email, passwordHash: await bcrypt.hash(parsed.data.password, 12), roleId: role.id, createdById: auth.user.id, updatedById: auth.user.id }, include: { role: { select: { id: true, key: true, name: true } } } });
-  await prisma.auditLog.create({ data: { actorId: auth.user.id, actorName: auth.user.name, action: "USER_CREATED", description: `Created administrator with ${role.name} role: ${user.email}` } });
+  await prisma.auditLog.create({ data: { actorId: auth.user.id, actorName: auth.actorName ?? auth.user.name, action: "USER_CREATED", description: `Created administrator with ${role.name} role: ${user.email}` } });
   return NextResponse.json({ data: user }, { status: 201 });
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requireOwner();
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiOwner(request);
   if (auth.response) return auth.response;
   const parsed = updateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid administrator update." }, { status: 400 });
@@ -46,6 +46,6 @@ export async function PATCH(request: NextRequest) {
   if (id === auth.user.id && removesSuperAdmin) return NextResponse.json({ error: "You cannot remove your own Super Admin access." }, { status: 409 });
   const updateData = { ...data, updatedById: auth.user.id, ...(password ? { passwordHash: await bcrypt.hash(password, 12) } : {}) };
   const user = await prisma.user.update({ where: { id }, data: updateData, include: { role: { select: { id: true, key: true, name: true } } } });
-  await prisma.auditLog.create({ data: { actorId: auth.user.id, actorName: auth.user.name, action: "USER_UPDATED", description: `Updated administrator: ${user.email}` } });
+  await prisma.auditLog.create({ data: { actorId: auth.user.id, actorName: auth.actorName ?? auth.user.name, action: "USER_UPDATED", description: `Updated administrator: ${user.email}` } });
   return NextResponse.json({ data: user });
 }

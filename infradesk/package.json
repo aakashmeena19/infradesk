@@ -2,6 +2,9 @@
   "name": "infradesk",
   "version": "0.1.0",
   "private": true,
+  "description": "Self-hosted server control panel for deployments, databases, DNS, monitoring and access management",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/aakashmeena19/infradesk.git", "directory": "infradesk" },
   "scripts": {
     "dev": "node server-terminal.mjs",
     "build": "next build",

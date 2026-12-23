@@ -1,8 +1,6 @@
 import catalogue from "./permission-catalogue.json";
 
 export const SUPER_ADMIN_ROLE_KEY = "SUPER_ADMIN";
-export const PERMISSIONS = Object.fromEntries(catalogue.map((permission) => [permission.key.replaceAll(".", "_").toUpperCase(), permission.key])) as Record<string, string>;
-export type PermissionKey = (typeof catalogue)[number]["key"];
 
 type RoleWithPermissions = { key: string; permissions?: { permission: { key: string } }[] };
 type UserWithRole = { role: RoleWithPermissions };
@@ -23,4 +21,3 @@ export function isReservedRoleName(name: string) {
   const normalized = name.trim().replace(/[ _-]+/g, " ").toUpperCase();
   return normalized === "SUPER ADMIN" || normalized === "ADMIN";
 }
-export { catalogue as permissionCatalogue };

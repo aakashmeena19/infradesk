@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { PrismaClient } from "@prisma/client";
 import { jwtVerify } from "jose";
@@ -89,7 +89,33 @@ function monitoringStatus() {
 
 async function socketCan(socket, permission, event, fallback = "You don't have permission to perform this action.") {
   if (!socket.data.userId) return false;
-  const user = await prisma.user.findFirst({ where: { id: socket.data.userId, isActive: true }, include: { role: { include: { permissions: { include: { permission: { select: { key: true } } } } } } } });
+  let user;
+  if (socket.data.agentTokenId) {
+    const workspace = await prisma.agentToken.findFirst({
+      where: { id: socket.data.agentTokenId, revokedAt: null, expiresAt: { gt: new Date() }, user: { id: socket.data.userId, isActive: true } },
+      include: {
+        user: {
+          include: {
+            role: {
+              include: {
+                permissions: {
+                  include: { permission: { select: { key: true } } },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    user = workspace?.user;
+  } else {
+    user = await prisma.user.findFirst({ where: { id: socket.data.userId, isActive: true }, include: { role: { include: { permissions: { include: { permission: { select: { key: true } } } } } } } });
+  }
+  if (!user) {
+    socket.emit(event, { ok: false, error: "Agent workspace is expired, revoked, or its administrator is inactive.", code: "UNAUTHORIZED" });
+    if (socket.data.agentTokenId) socket.disconnect(true);
+    return false;
+  }
   if (user?.role.key === "SUPER_ADMIN" || user?.role.permissions.some((link) => link.permission.key === permission)) return true;
   socket.emit(event, { ok: false, error: fallback, code: "FORBIDDEN", requiredPermission: permission });
   return false;
@@ -168,6 +194,21 @@ io.use(async (socket, nextMiddleware) => {
       if (!validAgentSecret(socket.handshake.auth.secret)) throw new Error("Invalid agent secret.");
       socket.data.kind = "agent";
       socket.data.workingDirectory = typeof socket.handshake.auth.workingDirectory === "string" ? socket.handshake.auth.workingDirectory.slice(0, 500) : null;
+      return nextMiddleware();
+    }
+
+    const agentToken = socket.handshake.auth?.agentToken;
+    if (typeof agentToken === "string" && agentToken.startsWith("idk_") && agentToken.length >= 40) {
+      const workspace = await prisma.agentToken.findFirst({
+        where: { tokenHash: createHash("sha256").update(agentToken).digest("hex"), revokedAt: null, expiresAt: { gt: new Date() }, user: { isActive: true } },
+        include: { user: { select: { id: true, name: true } } },
+      });
+      if (!workspace) throw new Error("Invalid agent workspace.");
+      socket.data.kind = "workspace";
+      socket.data.userId = workspace.user.id;
+      socket.data.userName = `${workspace.user.name} via agent workspace`;
+      socket.data.agentTokenId = workspace.id;
+      void prisma.agentToken.update({ where: { id: workspace.id }, data: { lastUsedAt: new Date() } }).catch(() => {});
       return nextMiddleware();
     }
 

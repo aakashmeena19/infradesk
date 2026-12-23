@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isSameOrigin, requirePermission } from "@/lib/api";
+import { isTrustedMutation, requireApiPermission } from "@/lib/api";
 import { encryptProjectSecret } from "@/lib/project-encryption";
 import { prisma } from "@/lib/prisma";
 
@@ -9,8 +9,8 @@ const requestSchema = z.union([item, z.object({ variables: z.array(item).min(1).
 
 async function projectExists(id: string) { return prisma.project.findUnique({ where: { id }, select: { id: true } }); }
 
-export async function GET(_: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const auth = await requirePermission("projects.view");
+export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
+  const auth = await requireApiPermission(request, "projects.view");
   if (auth.response) return auth.response;
   const { id } = await context.params;
   if (!await projectExists(id)) return NextResponse.json({ error: "Project was not found." }, { status: 404 });
@@ -19,8 +19,8 @@ export async function GET(_: NextRequest, context: { params: Promise<{ id: strin
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requirePermission("projects.update");
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiPermission(request, "projects.update");
   if (auth.response) return auth.response;
   const { id } = await context.params;
   if (!await projectExists(id)) return NextResponse.json({ error: "Project was not found." }, { status: 404 });
@@ -38,8 +38,8 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
 }
 
 export async function DELETE(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  if (!isSameOrigin(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
-  const auth = await requirePermission("projects.update");
+  if (!isTrustedMutation(request)) return NextResponse.json({ error: "Invalid request origin." }, { status: 403 });
+  const auth = await requireApiPermission(request, "projects.update");
   if (auth.response) return auth.response;
   const { id } = await context.params;
   const key = new URL(request.url).searchParams.get("key");

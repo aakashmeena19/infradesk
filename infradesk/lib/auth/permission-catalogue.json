@@ -13,5 +13,6 @@
   { "key": "projects.deploy", "label": "Deploy and control applications", "module": "Projects" },
   { "key": "projects.terminal", "label": "Use application terminals", "module": "Projects" },
   { "key": "nginx.manage", "label": "Publish Nginx routes and manage SSL", "module": "Deployments" },
-  { "key": "audit_logs.view", "label": "View audit logs", "module": "Administration" }
+  { "key": "audit_logs.view", "label": "View audit logs", "module": "Administration" },
+  { "key": "agent.workspace.manage", "label": "Create and revoke agent workspaces", "module": "Administration" }
 ]

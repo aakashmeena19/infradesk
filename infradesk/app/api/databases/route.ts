@@ -1,12 +1,12 @@
-import { NextResponse } from "next/server";
-import { requirePermission } from "@/lib/api";
+import { NextRequest, NextResponse } from "next/server";
+import { requireApiPermission } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
 const providerSchema = z.enum(["MYSQL", "POSTGRESQL"]);
 
-export async function GET(request: Request) {
-  const auth = await requirePermission("databases.view");
+export async function GET(request: NextRequest) {
+  const auth = await requireApiPermission(request, "databases.view");
   if (auth.response) return auth.response;
   const requestedProvider = new URL(request.url).searchParams.get("provider");
   const provider = requestedProvider ? providerSchema.safeParse(requestedProvider) : null;
